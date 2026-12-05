@@ -1,7 +1,7 @@
 module Part3.Tasks where
 
 import Util (notImplementedYet)
-import Data.List (find, sort, group)
+import Data.List (find, sort, group, groupBy)
 import Data.Char (digitToInt)
 
 -- Функция finc принимает на вход функцию f и число n и возвращает список чисел [f(n), f(n + 1), ...]
@@ -31,4 +31,4 @@ uniq l = uniqHelper [] l
 -- значению результата применения F к элементам Lst ставит в соответствие список элементов Lst,
 -- приводящих к этому результату. Результат следует представить в виде списка пар.
 grokBy :: (Eq k) => (a -> k) -> [a] -> [(k, [a])]
-grokBy f l = notImplementedYet
+grokBy f l = map (\ts -> (fst $ head ts, map snd ts)) $ groupBy (\x y -> fst x == fst y) $ map (\x -> (f x, x)) l
