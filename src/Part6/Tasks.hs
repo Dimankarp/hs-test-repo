@@ -74,4 +74,4 @@ multiplyMatrix m1 m2 = foldr (\(r, c, v) mx -> set mx r c v) (zeros rs cs) vals
              vals = [ (r, c, sum [(get m1 r i) * (get m2 i c) | i <- [0..dim-1]]) | r <- [0..rs-1], c <- [0..cs-1]  ]
 -- Определитель матрицы
 determinant :: Matrix m => m -> Int
-determinant = notImplementedYet
+determinant mx = 
