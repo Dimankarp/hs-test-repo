@@ -72,6 +72,35 @@ multiplyMatrix m1 m2 = foldr (\(r, c, v) mx -> set mx r c v) (zeros rs cs) vals
              cs = cols m2
              rs = rows m1
              vals = [ (r, c, sum [(get m1 r i) * (get m2 i c) | i <- [0..dim-1]]) | r <- [0..rs-1], c <- [0..cs-1]  ]
+
 -- Определитель матрицы
+
+swapRows mx r1 r2 = foldr (\c mx -> set (set mx r1 c $ get mx r2 c) r2 c $ get mx r1 c) mx [0..cs-1]
+    where cs = cols mx
+
+mapRow mx r f = foldr (\c mx -> set mx r c $ f $ get mx r c ) mx [0..cs-1]
+    where cs = cols mx
+
+mapWithOtherRow mx r1 r2 f = foldr (\c mx -> set mx r1 c $ f $ (get mx r1 c, get mx r2 c)) mx [0..cs-1]
+    where cs = cols mx
+
+ensureNonZero mx k sign
+  | get mx k k /= 0 = Just (mx, sign)
+  | otherwise = case [r | r <- [k+1 .. rows mx - 1], get mx r k /= 0] of
+      []    -> Nothing
+      (r:_) -> Just (swapRows mx k r, -sign)
+
+determHelper mx k last_pivot sign
+  | k == cols mx - 1 = get mx k k * sign
+  | otherwise = case ensureNonZero mx k sign of
+      Nothing -> 0
+      Just (mx', sign') -> determHelper newMx (k + 1) pivot sign'
+        where
+          pivot = get mx' k k
+          newMx = foldr updateRow mx' [k+1 .. rows mx' - 1]
+          updateRow r acc =
+            let rk = get acc r k
+            in mapWithOtherRow acc r k (\(v1, v2) -> (v1 * pivot - v2 * rk) `div` last_pivot)
+
 determinant :: Matrix m => m -> Int
-determinant mx = 
+determinant mx = determHelper mx 0 1 1
