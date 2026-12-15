@@ -4,7 +4,6 @@
 module Part7.Parser where
 
 import Control.Applicative (Alternative (..))
-import Util (notImplementedYet)
 
 {-
 Парсер представляет из себя функцию из входной строки в один из двух вариантов
