@@ -21,7 +21,7 @@ uniqHelper :: Eq t => [t] -> [t] -> [t]
 uniqHelper cur (h:t) = if find ( == h) cur /= Nothing
     then uniqHelper cur t 
     else uniqHelper newCur t  
-        where newCur = concat [cur, [h]]
+        where newCur = h : cur
 uniqHelper cur [] = cur
 -- Дан список lst. Вернуть список элементов из lst без повторений, порядок может быть произвольным.
 uniq :: (Eq a) => [a] -> [a]

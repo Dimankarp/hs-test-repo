@@ -103,4 +103,6 @@ determHelper mx k last_pivot sign
             in mapWithOtherRow acc r k (\(v1, v2) -> (v1 * pivot - v2 * rk) `div` last_pivot)
 
 determinant :: Matrix m => m -> Int
-determinant mx = determHelper mx 0 1 1
+determinant mx 
+  | rows mx == cols mx = determHelper mx 0 1 1
+  | otherwise = error "determinant is only defined for square matrices"
