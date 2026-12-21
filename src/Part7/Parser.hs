@@ -4,6 +4,7 @@
 module Part7.Parser where
 
 import Control.Applicative (Alternative (..))
+import Data.Char (isSpace)
 
 {-
 Парсер представляет из себя функцию из входной строки в один из двух вариантов
@@ -92,3 +93,44 @@ sepBy1 p sepP = (:) <$> p <*> ((sepP *> sepBy1 p sepP) <|> pure [])
 -- | Парсит p, если не получилось возвращает дефолтное значение
 optional :: a -> Parser a -> Parser a
 optional def p = p <|> pure def
+
+enclosed :: Parser a -> Char -> Char -> Parser a
+enclosed p l r = charP l *> p <* charP r
+
+stringUntil :: (Char -> Bool) -> Parser String
+stringUntil p =
+  Parser {runParser = \s -> helper s ""}
+  where
+    helper rest@(c : xs) acc
+      | p c = helper xs (c : acc)
+      | otherwise = Right (rest, reverse acc)
+    helper [] acc = Right ([], reverse acc)
+
+satisfy :: (Char -> Bool) -> Parser Char
+satisfy p =
+  Parser
+    { runParser = \s -> case s of
+        (x : xs) | p x -> Right (xs, x)
+        _ -> Left "Predicate failed"
+    }
+
+spaces :: Parser String
+spaces = stringUntil isSpace
+
+token :: Parser a -> Parser a
+token p = p <* spaces
+
+symbol :: String -> Parser ()
+symbol s = token (stringP s)
+
+-- | Взято из гугла, как быть с левосторонней рекурсией
+chainl1 :: Parser a -> Parser (a -> a -> a) -> Parser a
+chainl1 p op = p >>= rest
+  where
+    rest x =
+      ( do
+          f <- op
+          y <- p
+          rest (f x y)
+      )
+        <|> pure x
