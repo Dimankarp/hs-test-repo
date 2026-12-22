@@ -1,0 +1,3 @@
+# Parse a .fc file and print its formatted AST
+parse file:
+    @FC_FILE="{{file}}" ghc -v0 -isrc src/Part7/Lang.hs -e 'import qualified System.Environment as E' -e 'E.getEnv "FC_FILE" >>= readFile >>= print . Part7.Lang.parse' | python3 -c 'import sys; s=sys.stdin.read(); i=0; st=False; es=False; out=[]; [((out.append(c), (es:=False) if es else (es:=True) if c=="\\" else (st:=False) if c=="\"" else None) if st else ((st:=True), out.append(c)) if c=="\"" else ((i:=i+1), out.append(c+"\n"+"  "*i)) if c in "([{" else ((i:=max(0,i-1)), out.append("\n"+"  "*i+c)) if c in ")]}" else out.append(",\n"+"  "*i) if c=="," else out.append(c)) for c in s]; print("".join(out).strip())'
