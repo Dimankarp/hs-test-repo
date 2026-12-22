@@ -2,7 +2,7 @@ module Part7.Lang where
 
 import Control.Applicative (Alternative (..))
 import Data.Char (isAlpha, isAlphaNum, isDigit)
-import Part7.Ast (BinOp (..), Exp (..), FuncCall (..), LitVal (..), Program, UnarOp (..))
+import Part7.Ast (BinOp (..), Block, Exp (..), FuncCall (..), LitVal (..), Program, Statement (..), Type (..), UnarOp (..))
 import Part7.Parser (Parser (..), chainl1, enclosed, satisfy, sepBy, stringP, stringUntil, symbol, token)
 import Util (notImplementedYet)
 
@@ -15,14 +15,24 @@ parens p = symbol "(" *> p <* symbol ")"
 brackets :: Parser a -> Parser a
 brackets p = symbol "[" *> p <* symbol "]"
 
+braces :: Parser a -> Parser a
+braces p = symbol "{" *> p <* symbol "}"
+
 isIdentStart :: Char -> Bool
 isIdentStart c = isAlpha c || c == '_'
 
 isIdentChar :: Char -> Bool
 isIdentChar c = isAlphaNum c || c == '_'
 
+keywords :: [String]
+keywords = ["while", "if", "else", "return", "int", "bool", "string", "void", "true", "false"]
+
 ident :: Parser String
-ident = token ((:) <$> satisfy isIdentStart <*> stringUntil isIdentChar)
+ident = token $ do
+  name <- (:) <$> satisfy isIdentStart <*> stringUntil isIdentChar
+  if name `elem` keywords
+    then fail ("Unexpected keyword: " ++ name)
+    else pure name
 
 stringVal :: Parser String
 stringVal = stringUntil (/= '"')
@@ -34,16 +44,15 @@ intVal = token $ do
     then fail "Expected integer"
     else pure (read digits)
 
+keyword :: String -> Parser ()
+keyword s = token $ do
+  stringP s
+  Parser $ \rest -> case rest of
+    (c : _) | isIdentChar c -> Left "Expected word boundary"
+    _ -> Right (rest, ())
+
 boolVal :: Parser Bool
-boolVal = token $ do
-  val <- (True <$ stringP "true") <|> (False <$ stringP "false")
-  notIdentChar
-  pure val
-  where
-    notIdentChar =
-      Parser $ \s -> case s of
-        (c : _) | isIdentChar c -> Left "Expected word boundary"
-        _ -> Right (s, ())
+boolVal = (True <$ keyword "true") <|> (False <$ keyword "false")
 
 litVal :: Parser LitVal
 litVal =
@@ -89,3 +98,100 @@ primaryExpr =
   parens expression
     <|> (LitExp <$> litVal)
     <|> (IdExp <$> ident)
+
+typeV :: Parser Type
+typeV = (IntType <$ keyword "int") <|> (BoolType <$ keyword "bool") <|> (StringType <$ keyword "string") <|> (parens funcType)
+
+voidT :: Parser Type
+voidT = (VoidType <$ keyword "void")
+
+funcType :: Parser Type
+funcType =
+  FunctionType
+    <$> ( ((:) <$> (typeV <* symbol "-") <*> funcTypeGeneral)
+            <|> ( do
+                    t1 <- voidT
+                    symbol "-"
+                    t2 <- funcTypeRes
+                    return $ t1 : t2 : []
+                )
+        )
+
+funcTypeRes :: Parser Type
+funcTypeRes = typeV <|> voidT
+
+funcTypeGeneral :: Parser [Type]
+funcTypeGeneral =
+  ( do
+      t1 <- typeV
+      symbol "-"
+      t2 <- funcTypeGeneral
+      return $ t1 : t2
+  )
+    <|> (: [])
+    <$> funcTypeRes
+
+block :: Parser Block
+block =
+  braces (many statement)
+    <|> ((: []) <$> statement)
+
+statement :: Parser Statement
+statement =
+  assignStmt
+    <|> whileStmt
+    <|> returnStmt
+    <|> ifStmt
+    <|> subscriptAssignStmt
+    <|> callStmt
+
+assignStmt :: Parser Statement
+assignStmt =
+  ( do
+      t <- typeV
+      name <- ident
+      e <- (Just <$> (symbol "=" *> expression)) <|> pure Nothing
+      symbol ";"
+      pure (AssignStmt (Just t) name e)
+  )
+    <|> ( do
+            name <- ident
+            symbol "="
+            e <- expression
+            symbol ";"
+            pure (AssignStmt Nothing name (Just e))
+        )
+
+whileStmt :: Parser Statement
+whileStmt = WhileStmt <$> (keyword "while" *> parens expression) <*> block
+
+returnStmt :: Parser Statement
+returnStmt =
+  ReturnStmt
+    <$> ( keyword "return"
+            *> ((Just <$> expression) <|> pure Nothing)
+            <* symbol ";"
+        )
+
+ifStmt :: Parser Statement
+ifStmt =
+  IfStmt
+    <$> (keyword "if" *> (parens expression))
+    <*> block
+    <*> elseBranch
+  where
+    elseBranch = Just <$> (keyword "else" *> block) <|> (pure Nothing)
+
+subscriptAssignStmt :: Parser Statement
+subscriptAssignStmt = do
+  SubscriptExp ptr idx <- expression
+  symbol "="
+  val <- expression
+  symbol ";"
+  pure (SubscriptAssignStmt ptr idx val)
+
+callStmt :: Parser Statement
+callStmt = do
+  CallExp call <- expression
+  symbol ";"
+  pure (CallStmt call)
