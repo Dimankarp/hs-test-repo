@@ -2,12 +2,13 @@ module Part7.Lang where
 
 import Control.Applicative (Alternative (..))
 import Data.Char (isAlpha, isAlphaNum, isDigit)
-import Part7.Ast (BinOp (..), Block, Exp (..), FuncCall (..), LitVal (..), Program, Statement (..), Type (..), UnarOp (..))
-import Part7.Parser (Parser (..), chainl1, enclosed, satisfy, sepBy, stringP, stringUntil, symbol, token)
-import Util (notImplementedYet)
+import Part7.Ast (BinOp (..), Block, Decl (..), Exp (..), Func (Func), FuncCall (..), LitVal (..), Param (..), Program (Program), Statement (..), Type (..), UnarOp (..))
+import Part7.Parser (Parser (..), chainl1, enclosed, eofP, satisfy, sepBy, sepBy1, spaces, stringP, stringUntil, symbol, token)
 
 parse :: String -> Either String Program
-parse = notImplementedYet
+parse s = case runParser program s of
+  Right (_, prog) -> Right prog
+  Left err -> Left err
 
 parens :: Parser a -> Parser a
 parens p = symbol "(" *> p <* symbol ")"
@@ -130,6 +131,18 @@ funcTypeGeneral =
   )
     <|> (: [])
     <$> funcTypeRes
+
+funcParam :: Parser Param
+funcParam = Param <$> typeV <*> ident
+
+funcDecl :: Parser Decl
+funcDecl = Decl <$> funcTypeRes <*> ident <*> (parens $ sepBy funcParam $ symbol ",")
+
+function :: Parser Func
+function = Func <$> funcDecl <*> ((symbol ";" *> pure Nothing) <|> (Just <$> block))
+
+program :: Parser Program
+program = Program <$> (spaces *> many function <* eofP)
 
 block :: Parser Block
 block =
